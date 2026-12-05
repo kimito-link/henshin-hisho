@@ -1,0 +1,46 @@
+{
+  "$comment": "今動いていて、消えたら困る機能の一覧（正本: https://github.com/kimito-link/web-ios-android/blob/main/docs/ai-rules/11_NO_REGRESSION.md）。修正のたびに check-features-alive.mjs が全部そろっているか確かめる。新しい機能を作ったらここに足す。消すときは外して PR 本文に「消してよい: 機能名（理由）」を書く。",
+  "features": [
+    {
+      "name": "Web 版アプリのログイン・登録",
+      "anchors": [
+        { "file": "web-app/index.html", "contains": "id=\"authForm\"" },
+        { "file": "backend/src/index.js", "contains": "url.pathname === '/auth/login'" },
+        { "file": "backend/src/index.js", "contains": "url.pathname === '/auth/signup'" }
+      ],
+      "smoke": [{ "path": "/app/", "contains": "id=\"authForm\"" }]
+    },
+    {
+      "name": "受信箱（届いたメッセージの一覧と判定）",
+      "anchors": [
+        { "file": "web-app/index.html", "contains": "id=\"inboxView\"" },
+        { "file": "backend/src/index.js", "contains": "url.pathname === '/inbox'" },
+        { "file": "backend/src/index.js", "contains": "url.pathname === '/inbox/assess'" }
+      ],
+      "smoke": [{ "path": "/app/", "contains": "id=\"inboxView\"" }]
+    },
+    {
+      "name": "LINE からメッセージを受け取る入口（LINE webhook）",
+      "anchors": [{ "file": "backend/src/index.js", "contains": "url.pathname === '/connectors/line/webhook'" }]
+    },
+    {
+      "name": "アカウントの削除（ストア審査で必須）",
+      "anchors": [
+        { "file": "web-app/index.html", "contains": "id=\"deleteAccountButton\"" },
+        { "file": "backend/src/index.js", "contains": "url.pathname === '/account/delete'" }
+      ],
+      "smoke": [{ "path": "/app/", "contains": "id=\"deleteAccountButton\"" }]
+    },
+    {
+      "name": "有料ライセンスとアカウントのひもづけ",
+      "anchors": [{ "file": "backend/src/index.js", "contains": "url.pathname === '/account/link-license'" }]
+    },
+    {
+      "name": "AI から使う入口（MCP サーバー）",
+      "anchors": [
+        { "file": "mcp-server/src/index.js", "contains": "url.pathname === '/mcp'" },
+        { "file": "mcp-server/src/index.js", "contains": "url.pathname === '/oauth/start'" }
+      ]
+    }
+  ]
+}
