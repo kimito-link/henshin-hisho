@@ -1,0 +1,84 @@
+# ★配布用: AIの修正で「元々動いていた機能」が消えたまま main に入るのを止める（2026-11-14）。
+#   正本: https://github.com/kimito-link/web-ios-android/blob/main/docs/ai-rules/11_NO_REGRESSION.md
+#
+# ■ 入れ方（各リポで）
+#   1. このファイルを .github/workflows/no-regression.yml に置く。
+#   2. リポ直下に features.json（消えたら困る機能の一覧）を置く。形は 11_NO_REGRESSION.md §3。
+#   3. 本番の URL を下の SMOKE_URL に書く（無ければ空のまま。本番の確かめだけ飛ばす）。
+#
+# ■ ★検査の中身はコピーしない
+#   判定のスクリプトは web-ios-android（公開リポ）から毎回取ってくる。
+#   各リポに写すと、片方だけ直って割れる（このキットが一番嫌う形）。
+
+name: no-regression (頼まれていない削除を止める)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  schedule:
+    - cron: '30 0 * * 1'
+  workflow_dispatch:
+  # ★Vercel など「公開を GitHub に deployment として報告する」サービスは、本番公開の直後にも smoke を回す（2026-12-05 #329）。
+  #   公開後の本番で機能が消えていたら、ここが赤になって通知が飛ぶ。
+  deployment_status:
+
+concurrency:
+  group: no-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SMOKE_URL: 'https://henshin-hisho.link'   # 例: https://example.com
+
+jobs:
+  no-regression:
+    # ★必須チェック「no-regression」は「頼まれていない削除」を見た実行だけが名乗る（2026-12-05 #329）。
+    #   PR と手動実行は削除を見る（手動は既定ブランチとの差分＋コミットメッセージの宣言で）。
+    #   週1・公開後の実行は削除を見ないので別の名前にし、その緑や skipped で必須チェックを満たせないようにする。
+    #   手動実行も名乗るのは、GITHUB_TOKEN で作ったPR（検査が自動で走らない）をこの手動実行で通すため。
+    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && 'no-regression' || format('no-regression ({0})', github.event_name) }}
+    # プレビューの公開・成功以外の報告では走らせない（Actions の分数を使わない）
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' && contains(fromJSON('["Production","production"]'), github.event.deployment.environment))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: 検査の正本を取ってくる（web-ios-android）
+        uses: actions/checkout@v6
+        with:
+          repository: kimito-link/web-ios-android
+          path: .no-regression-kit
+          sparse-checkout: templates/diagnostics
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 頼まれていない削除が無いか
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .no-regression-kit/templates/diagnostics/check-unrequested-removal.mjs . --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --declare-env PR_BODY
+
+      - name: 決めたこと台帳（decisions.json）が止める検査に結び付いているか（台帳の無いリポは skip）
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .no-regression-kit/templates/diagnostics/check-decisions-enforced.mjs . --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --declare-env PR_BODY
+
+      - name: 機能の一覧が全部そろっているか
+        if: github.event_name != 'deployment_status'
+        run: node .no-regression-kit/templates/diagnostics/check-features-alive.mjs .
+
+      - name: 本番で各ページが開けるか（週1・手動・本番公開の直後）
+        if: github.event_name != 'pull_request' && env.SMOKE_URL != ''
+        run: node .no-regression-kit/templates/diagnostics/check-features-alive.mjs . --smoke "$SMOKE_URL"
