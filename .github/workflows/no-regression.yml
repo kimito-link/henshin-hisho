@@ -9,6 +9,8 @@
 # ■ ★検査の中身はコピーしない
 #   判定のスクリプトは web-ios-android（公開リポ）から毎回取ってくる。
 #   各リポに写すと、片方だけ直って割れる（このキットが一番嫌う形）。
+#   ★何を走らせるかも写さない（2026-12-07）。段を写しに並べていた頃は、足した検査（実地:・AIスロップ）が
+#   他のリポの写しに届かなかった。写しは入口 no-regression-all.mjs を呼ぶ1段だけにし、中身はそちらで決める。
 
 name: no-regression (頼まれていない削除を止める)
 
@@ -28,6 +30,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: read   # 未確認（verify-pending）の Issue を数える（check-real-verification）
 
 env:
   SMOKE_URL: 'https://henshin-hisho.link'   # 例: https://example.com
@@ -39,12 +42,12 @@ jobs:
     #   週1・公開後の実行は削除を見ないので別の名前にし、その緑や skipped で必須チェックを満たせないようにする。
     #   手動実行も名乗るのは、GITHUB_TOKEN で作ったPR（検査が自動で走らない）をこの手動実行で通すため。
     name: ${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && 'no-regression' || format('no-regression ({0})', github.event_name) }}
-    # プレビューの公開・成功以外の報告では走らせない（Actions の分数を使わない）
+    # 本番への公開が済んだという報告のときだけ走らせる（Actions の分数を使わない）
     if: >-
       github.event_name != 'deployment_status' ||
       (github.event.deployment_status.state == 'success' && contains(fromJSON('["Production","production"]'), github.event.deployment.environment))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30   # 触った機能の動きを前後で走らせる（check-behavior-kept）ので長め
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -63,22 +66,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 頼まれていない削除が無いか
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+      - name: 壊していないか（削除・実地・AIスロップ・台帳・機能の一覧・触った機能の動きの前後・本番）
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: node .no-regression-kit/templates/diagnostics/check-unrequested-removal.mjs . --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --declare-env PR_BODY
-
-      - name: 決めたこと台帳（decisions.json）が止める検査に結び付いているか（台帳の無いリポは skip）
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: node .no-regression-kit/templates/diagnostics/check-decisions-enforced.mjs . --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --declare-env PR_BODY
-
-      - name: 機能の一覧が全部そろっているか
-        if: github.event_name != 'deployment_status'
-        run: node .no-regression-kit/templates/diagnostics/check-features-alive.mjs .
-
-      - name: 本番で各ページが開けるか（週1・手動・本番公開の直後）
-        if: github.event_name != 'pull_request' && env.SMOKE_URL != ''
-        run: node .no-regression-kit/templates/diagnostics/check-features-alive.mjs . --smoke "$SMOKE_URL"
+          GITHUB_TOKEN: ${{ github.token }}
+          SMOKE_URL: ${{ env.SMOKE_URL }}
+        run: node .no-regression-kit/templates/diagnostics/no-regression-all.mjs . --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --declare-env PR_BODY
