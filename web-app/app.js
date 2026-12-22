@@ -1,3 +1,6 @@
+import { todoState } from './notice-core.js';
+import { createNoticeSettings, nativeNoticeDevice, webNoticeDevice } from './notice-settings.js';
+
 var API_BASE = 'https://henshin-hisho-app.info-a40.workers.dev';
 var SHELVES = [
   ['urgent', '至急'],
@@ -38,6 +41,17 @@ var digestSettingsStatus = document.getElementById('digestSettingsStatus');
 var policySettingsStatus = document.getElementById('policySettingsStatus');
 var billingPanel = document.getElementById('billingPanel');
 var billingModulePromise = null;
+var todoButton = document.getElementById('todoButton');
+var todoCount = document.getElementById('todoCount');
+var nativePlugins = isNativePlatform() ? capacitorBridge()?.Plugins : null;
+var noticeSettings = createNoticeSettings({
+  els: {
+    panel: document.getElementById('noticePanel'),
+    toggle: document.getElementById('noticeSwitch'),
+    status: document.getElementById('noticeStatus')
+  },
+  device: nativePlugins?.PushNotifications ? nativeNoticeDevice(api, nativePlugins) : webNoticeDevice(api)
+});
 
 var projectsListPane = document.getElementById('projectsListPane');
 var projectDetailPane = document.getElementById('projectDetailPane');
@@ -116,15 +130,6 @@ function setText(el, value) {
   if (el) el.textContent = value || '';
 }
 
-function urlBase64ToUint8Array(value) {
-  var padding = '='.repeat((4 - value.length % 4) % 4);
-  var base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
-  var raw = window.atob(base64);
-  var output = new Uint8Array(raw.length);
-  for (var i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
-  return output;
-}
-
 async function api(path, options) {
   var headers = { 'Content-Type': 'application/json' };
   if (state.token) headers.Authorization = 'Bearer ' + state.token;
@@ -146,6 +151,8 @@ async function api(path, options) {
 function showAuthenticated(isAuthed) {
   authView.classList.toggle('is-hidden', isAuthed);
   appView.classList.toggle('is-hidden', !isAuthed);
+  todoButton.classList.toggle('is-hidden', !isAuthed);
+  document.querySelector('.app-header').classList.toggle('is-authed', isAuthed);
 }
 
 function accountText(account) {
@@ -178,6 +185,7 @@ async function refreshAccount() {
   setText(accountStatus, accountText(data.account));
   await renderBillingIfAllowed(data.account);
   renderDigestSettings(data.settings?.digest || {});
+  noticeSettings.refresh();
   renderPolicySettings(data.settings?.accountPolicy || {});
 }
 
@@ -185,9 +193,6 @@ function renderDigestSettings(digest) {
   document.getElementById('digestEnabled').checked = digest.enabled !== false;
   document.getElementById('digestHour').value = String(Number.isInteger(digest.hour) ? digest.hour : 8);
   document.getElementById('digestTimezone').value = digest.timezone || 'Asia/Tokyo';
-  var pushButton = document.getElementById('pushSubscribeButton');
-  var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  pushButton.classList.toggle('is-hidden', !(isStandalone && 'PushManager' in window && 'serviceWorker' in navigator));
 }
 
 var INDUSTRY_TEMPLATE_DEFAULTS = {
@@ -211,13 +216,25 @@ async function refreshInbox() {
   state.buckets = data.buckets || {};
   renderShelves();
   renderSelectedItem();
+  updateTodo();
   updateAppBadge();
 }
 
+// 本人の返事や確認がまだのもの。上のバーの「やること」とアプリのバッジは、どちらもこの数を使う
 function actionableItemCount() {
+  var noAction = new Set(['ignore', 'fyi'].flatMap(function (key) {
+    return (state.buckets[key] || []).map(function (item) { return item.id; });
+  }));
   return state.items.filter(function (item) {
-    return !['sent', 'done', 'ignored', 'ignore'].includes(item.status);
+    return !['sent', 'done', 'ignored', 'ignore'].includes(item.status) && !noAction.has(item.id);
   }).length;
+}
+
+function updateTodo() {
+  var todo = todoState({ applicable: true, remaining: actionableItemCount() });
+  todoButton.setAttribute('aria-label', todo.label);
+  todoCount.textContent = todo.text;
+  todoCount.classList.toggle('is-hidden', !todo.showCount);
 }
 
 function updateAppBadge() {
@@ -782,13 +799,29 @@ pasteForm.addEventListener('submit', async function (event) {
   }
 });
 
-document.querySelectorAll('.nav-button').forEach(function (button) {
-  button.addEventListener('click', function () {
-    document.querySelectorAll('.nav-button').forEach(function (item) { item.classList.remove('is-active'); });
-    button.classList.add('is-active');
-    document.querySelectorAll('.view').forEach(function (view) { view.classList.add('is-hidden'); });
-    document.getElementById(button.dataset.view).classList.remove('is-hidden');
+function showView(viewId) {
+  document.querySelectorAll('.nav-button').forEach(function (item) {
+    item.classList.toggle('is-active', item.dataset.view === viewId);
   });
+  document.querySelectorAll('.view').forEach(function (view) {
+    view.classList.toggle('is-hidden', view.id !== viewId);
+  });
+  if (viewId === 'settingsView') noticeSettings.refresh();
+}
+
+document.querySelectorAll('.nav-button').forEach(function (button) {
+  button.addEventListener('click', function () { showView(button.dataset.view); });
+});
+
+todoButton.addEventListener('click', function () {
+  showView('inboxView');
+  shelfList.focus({ preventScroll: true });
+  shelfList.scrollIntoView({ block: 'start' });
+});
+
+// 本体の設定で許可を変えて戻ってきたときに、スイッチの表示を合わせる
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && state.token) noticeSettings.refresh();
 });
 
 document.getElementById('deleteAccountButton').addEventListener('click', async function () {
@@ -829,57 +862,6 @@ document.getElementById('digestSettingsForm').addEventListener('submit', async f
     setText(digestSettingsStatus, '保存できませんでした。');
   }
 });
-
-document.getElementById('pushSubscribeButton').addEventListener('click', async function () {
-  try {
-    if (isIosNativePlatform() && capacitorBridge()?.Plugins?.PushNotifications) {
-      await subscribeNativePush();
-      return;
-    }
-    var config = await api('/push/config');
-    if (!config.push?.vapidPublicKey) {
-      setText(digestSettingsStatus, 'プッシュ通知の公開鍵が未設定です。');
-      return;
-    }
-    var registration = await navigator.serviceWorker.ready;
-    var subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(config.push.vapidPublicKey)
-    });
-    await api('/push/subscribe', { method: 'POST', body: { subscription: subscription.toJSON() } });
-    setText(digestSettingsStatus, 'プッシュ購読を保存しました。');
-  } catch {
-    setText(digestSettingsStatus, 'プッシュ通知を有効にできませんでした。');
-  }
-});
-
-async function subscribeNativePush() {
-  var push = capacitorBridge()?.Plugins?.PushNotifications;
-  if (!push) {
-    setText(digestSettingsStatus, 'プッシュ通知機能を利用できません。');
-    return;
-  }
-  var perm = await push.requestPermissions();
-  if (perm.receive !== 'granted') {
-    setText(digestSettingsStatus, '通知の許可が必要です。');
-    return;
-  }
-  await push.addListener('registration', async function (token) {
-    await api('/push/subscribe', {
-      method: 'POST',
-      body: {
-        platform: 'ios-apns',
-        token: token.value,
-        environment: 'production'
-      }
-    });
-    setText(digestSettingsStatus, 'プッシュ通知を有効にしました。');
-  });
-  await push.addListener('registrationError', function () {
-    setText(digestSettingsStatus, 'プッシュ通知を有効にできませんでした。');
-  });
-  await push.register();
-}
 
 function configureNativeReviewUi() {
   if (!isIosNativePlatform()) return;
