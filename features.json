@@ -25,7 +25,8 @@
         { "file": "web-app/index.html", "contains": "id=\"todoButton\"" },
         { "file": "web-app/index.html", "contains": "id=\"noticePanel\"" },
         { "file": "web-app/app.js", "contains": "function actionableItemCount" }
-      ]
+      ],
+      "behavior": { "run": "node backend/test/web-app-notice.test.js \"$BEHAVIOR_ROOT\"", "covers": ["web-app/**"] }
     },
     {
       "name": "案件（会話を案件ごとにまとめて AI に相談する）",

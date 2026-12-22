@@ -2,9 +2,13 @@
 // 赤のときに見る正本: 件数 = web-app/app.js の actionableItemCount / 許可 = web-app/notice-settings.js / 控え = web-app/sw.js
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createNoticeSettings } from '../../web-app/notice-settings.js';
+import { pathToFileURL } from 'node:url';
 
-const read = (path) => readFileSync(new URL(`../../web-app/${path}`, import.meta.url), 'utf8');
+// 引数があればそのフォルダの版を見る（no-regression が直す前と後で同じ動きかを比べるときに渡す）
+const root = process.argv[2] ? pathToFileURL(`${process.argv[2]}/`) : new URL('../../', import.meta.url);
+const fileUrl = (path) => new URL(`web-app/${path}`, root);
+const read = (path) => readFileSync(fileUrl(path), 'utf8');
+const { createNoticeSettings } = await import(fileUrl('notice-settings.js'));
 const app = read('app.js');
 
 let pass = 0;
