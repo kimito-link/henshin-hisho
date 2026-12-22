@@ -20,6 +20,11 @@
       </div>
     </div>
     <nav class="top-nav" aria-label="主要メニュー">
+      <button id="todoButton" class="todo-button is-hidden" type="button" data-notice-entry="todo" title="返事や確認がまだのもの">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></svg>
+        <span>やること</span>
+        <span id="todoCount" class="todo-count is-hidden" aria-hidden="true"></span>
+      </button>
       <button class="nav-button is-active" type="button" data-view="inboxView">受信箱</button>
       <button class="nav-button" type="button" data-view="projectsView">案件</button>
       <button class="nav-button" type="button" data-view="settingsView">設定</button>
@@ -74,7 +79,7 @@
         </section>
 
         <section class="inbox-layout">
-          <div id="shelfList" class="shelf-list" aria-label="分類棚"></div>
+          <div id="shelfList" class="shelf-list" role="region" tabindex="-1" aria-label="分類棚"></div>
           <article id="itemDetail" class="detail-panel">
             <p class="empty">左の棚からアイテムを選択してください。</p>
           </article>
@@ -232,13 +237,17 @@
         <section class="settings-panel">
           <h2>朝のダイジェスト</h2>
           <form id="digestSettingsForm" class="settings-form">
-            <label><input id="digestEnabled" type="checkbox" /> メールで通知する</label>
+            <label><input id="digestEnabled" type="checkbox" /> メールで受け取る</label>
             <label>配信時刻<input id="digestHour" type="number" min="0" max="23" step="1" /></label>
             <label>タイムゾーン<input id="digestTimezone" type="text" placeholder="Asia/Tokyo" /></label>
             <button type="submit">ダイジェスト設定を保存</button>
           </form>
-          <button id="pushSubscribeButton" class="secondary is-hidden" type="button">プッシュ通知を有効にする</button>
           <p id="digestSettingsStatus" class="status" aria-live="polite"></p>
+        </section>
+        <section id="noticePanel" class="settings-panel is-hidden">
+          <h2>お知らせ</h2>
+          <label class="notice-switch"><span>この端末で受け取る</span><input id="noticeSwitch" type="checkbox" role="switch" aria-describedby="noticeStatus" /></label>
+          <p id="noticeStatus" class="notice-status" aria-live="polite"></p>
         </section>
         <section class="settings-panel">
           <h2>会社の方針</h2>

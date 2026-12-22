@@ -63,7 +63,7 @@ button:disabled { background: #94a3b8; cursor: not-allowed; }
 .brand img { width: 38px; height: 38px; }
 .brand strong { display: block; font-size: 15px; }
 .brand span { display: block; color: var(--muted); font-size: 12px; }
-.top-nav { display: flex; gap: 8px; }
+.top-nav { display: flex; align-items: center; gap: 8px; }
 .nav-button {
   background: transparent;
   color: var(--muted);
@@ -74,6 +74,33 @@ button:disabled { background: #94a3b8; cursor: not-allowed; }
   background: var(--accent-soft);
   color: var(--accent);
   border-color: #bfdbfe;
+}
+.todo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.todo-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.todo-count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
 }
 
 .app-shell {
@@ -160,6 +187,49 @@ input:focus, textarea:focus {
 .settings-form input[type="checkbox"] {
   width: auto;
 }
+.notice-switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.notice-switch input {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #64748b;
+  cursor: pointer;
+}
+.notice-switch input::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+}
+.notice-switch input:checked { background: var(--accent); }
+.notice-switch input:checked::before { margin-left: 25px; }
+.notice-switch input:disabled { opacity: 0.5; cursor: not-allowed; }
+.notice-status {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.notice-status.is-warn {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--fg);
+}
 
 .summary-row {
   display: flex;
@@ -190,6 +260,8 @@ input:focus, textarea:focus {
 .shelf-list {
   display: grid;
   gap: 10px;
+  scroll-margin-top: 90px;
+  outline: none;
 }
 .shelf {
   background: var(--panel);
@@ -366,4 +438,22 @@ input:focus, textarea:focus {
     flex-direction: column;
   }
   .character-strip img { width: 42px; }
+}
+/* ログイン後の狭い画面: アプリの名前と「やること」を1行に収める（ログイン前の上のバーは変えない） */
+@media (width <= 600px) {
+  .app-header.is-authed { gap: 8px; }
+  .is-authed .brand { gap: 6px; }
+  .is-authed .brand img { width: 32px; height: 32px; }
+  .is-authed .brand strong { font-size: 13px; white-space: nowrap; }
+  .is-authed .brand span { display: none; }
+  .is-authed .top-nav { gap: 6px; }
+  .is-authed .todo-button { padding: 0 4px; }
+  .is-authed .todo-button svg { display: none; }
+  .is-authed .nav-button { padding: 8px 10px; white-space: nowrap; }
+}
+@media (width <= 480px) {
+  .is-authed .brand > div { display: none; }
+}
+@media (width <= 340px) {
+  .is-authed .brand { display: none; }
 }

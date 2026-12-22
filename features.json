@@ -20,6 +20,23 @@
       "smoke": [{ "path": "/app/", "contains": "id=\"inboxView\"" }]
     },
     {
+      "name": "やることの件数と、お知らせの許可の案内",
+      "anchors": [
+        { "file": "web-app/index.html", "contains": "id=\"todoButton\"" },
+        { "file": "web-app/index.html", "contains": "id=\"noticePanel\"" },
+        { "file": "web-app/app.js", "contains": "function actionableItemCount" }
+      ],
+      "behavior": { "run": "node backend/test/web-app-notice.test.js \"$BEHAVIOR_ROOT\"", "covers": ["web-app/**"] }
+    },
+    {
+      "name": "案件（会話を案件ごとにまとめて AI に相談する）",
+      "anchors": [
+        { "file": "web-app/index.html", "contains": "data-view=\"projectsView\"" },
+        { "file": "web-app/index.html", "contains": "id=\"assistForm\"" }
+      ],
+      "smoke": [{ "path": "/app/", "contains": "data-view=\"projectsView\"" }]
+    },
+    {
       "name": "LINE からメッセージを受け取る入口（LINE webhook）",
       "anchors": [{ "file": "backend/src/index.js", "contains": "url.pathname === '/connectors/line/webhook'" }]
     },
