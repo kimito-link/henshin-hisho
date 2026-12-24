@@ -18,6 +18,7 @@ export function deniedGuide({ native, mobile, canOpenSettings }) {
  */
 export function createNoticeSettings({ els, device }) {
   let busy = false;
+  let deliverable = true; // サーバーからまだ送れないあいだは、新しくオンにさせない（許可だけ求めて届かない、を作らない）
 
   function show(text, warn = false) {
     els.status.textContent = text;
@@ -40,18 +41,19 @@ export function createNoticeSettings({ els, device }) {
       on = permission === 'granted' && await device.isOn();
     } catch { /* 読めないときは「まだ」として出し、押したときにもう一度確かめる */ }
     if (busy) return;
-    els.toggle.disabled = ready === 'not-configured';
-    els.toggle.checked = on && ready !== 'not-configured';
-    if (ready === 'not-configured') show(`${NOTICE_LABEL}は準備中です。使えるようになると、ここでオンにできます。`);
+    deliverable = ready === 'ok';
+    if (ready === 'not-configured') on = false;
+    els.toggle.checked = on;
+    els.toggle.disabled = !deliverable && !on; // すでにオンの端末は、オフにだけできる
+    if (els.toggle.disabled) show(`${NOTICE_LABEL}は準備中で、今はまだ届きません。使えるようになると、ここでオンにできます。`);
     else if (permission === 'denied') show(`前に通知が許可されなかったため、オフになっています。${guide()}`, true);
     else if (on) show(onText(ready));
     else if (permission === 'granted') show(`オンにすると、この端末で${NOTICE_LABEL}を受け取ります。`);
     else show('オンにすると、この端末から確認が出ます。「許可」を選んでください。');
   }
 
-  // サーバーの配信がまだのあいだは、届くと言い切らない
   const onText = (ready) => (ready === 'delivery-pending'
-    ? 'オンになっています。配信の準備ができしだい、この端末に届きます。'
+    ? 'オンになっていますが、配信の準備中のため、今はまだ届きません。準備ができしだい、この端末に届きます。'
     : `オンになっています。この端末に${NOTICE_LABEL}が届きます。`);
 
   async function change(turnedOn) {
@@ -87,7 +89,7 @@ export function createNoticeSettings({ els, device }) {
         : 'オフにできませんでした。時間をおいてもう一度お試しください。', true);
     } finally {
       els.toggle.checked = value;
-      els.toggle.disabled = false;
+      els.toggle.disabled = !deliverable && !value;
       busy = false;
     }
   }

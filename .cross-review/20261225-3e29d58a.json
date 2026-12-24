@@ -1,0 +1,31 @@
+{
+  "reviewedSha": "3e29d58a6051b26c3815ae7b901875f1058a10f8",
+  "base": "f86d4946c3f229226b26d86dc0da14f45db46259",
+  "at": "2026-12-24T19:45:05+00:00",
+  "fixedBy": "claude",
+  "what": "お知らせの配信がサーバーに無いあいだは、スイッチを押せなくして「準備中で、今はまだ届きません」と出す。すでにオンの端末はオフにだけできる。sw.js の控えを v3 に上げた",
+  "why": "配信が未実装なのに許可を求め、オンにするまで届かないと分からなかったため",
+  "focus": "deliverable と disabled の状態の移り変わり（読み込み失敗・連続で押したとき・オフの失敗・配信が始まった後）、iOS の殻（nativeNoticeDevice）で同じ動きになるか、sw.js の控えの更新で古い端末が壊れないか",
+  "files": [
+    "backend/test/web-app-notice.test.js",
+    "web-app/manual-checklist.md",
+    "web-app/notice-settings.js",
+    "web-app/sw.js"
+  ],
+  "reviewers": [
+    {
+      "name": "neon",
+      "status": "unavailable",
+      "reason": "Antigravity の枠切れ (あと 109h47m)"
+    },
+    {
+      "name": "codex",
+      "model": "gpt-5.6-sol",
+      "seconds": 12,
+      "log": "20261225-044359-review-codex.log",
+      "status": "unavailable",
+      "reason": "rc=1 arted\"} {\"type\":\"error\",\"message\":\"Your workspace is out of credits. Add credits to continue.\"} {\"type\":\"turn.failed\",\"error\":{\"message\":\"Your workspace is out of credits. Add credits to continue.\"}}"
+    }
+  ],
+  "note": "各指摘をコードで確かめ、handled に「直した: …」か「見送り: <理由>」を書いて commit する (docs/ai-rules/24_CROSS_AI_REVIEW.md)"
+}

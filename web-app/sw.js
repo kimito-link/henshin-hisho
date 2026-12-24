@@ -1,4 +1,4 @@
-var CACHE_NAME = 'henshin-hisho-app-v2';
+var CACHE_NAME = 'henshin-hisho-app-v3';
 var SHELL_FILES = [
   './index.html',
   './styles.css',
