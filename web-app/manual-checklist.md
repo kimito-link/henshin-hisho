@@ -9,4 +9,4 @@
 - PWA: `manifest.webmanifest` is present, `sw.js` registers, app has a standalone start URL, and the shell loads offline after first visit.
 - Billing isolation: billing UI is contained under `app/billing/` for later iOS exclusion.
 - Todo: the top bar shows `やること` with the number of items still waiting for a reply or a check; one press opens the shelves.
-- Notice switch (installed app only): before permission it asks on the spot; after a refusal it returns to off and shows how to reach the device settings.
+- Notice switch (installed app only): before permission it asks on the spot; after a refusal it returns to off and shows how to reach the device settings. While the server cannot deliver yet, the switch is disabled and says so.

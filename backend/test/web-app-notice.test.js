@@ -36,7 +36,7 @@ function element() {
   };
 }
 
-function setup({ permission, answer = permission, ready = 'ok' }) {
+function setup({ permission, answer = permission, ready = 'ok', on = false }) {
   const els = { panel: element(), toggle: element(), status: element() };
   const log = { asked: 0, registered: 0 };
   const settings = createNoticeSettings({ els, device: {
@@ -45,7 +45,7 @@ function setup({ permission, answer = permission, ready = 'ok' }) {
     ready: async () => ready,
     check: async () => ({ status: permission }),
     request: async () => { log.asked += 1; permission = answer; return { status: answer }; },
-    isOn: async () => false,
+    isOn: async () => on,
     register: async () => { log.registered += 1; return ready; },
     unregister: async () => {}
   } });
@@ -82,12 +82,30 @@ await test('前に断られていたら、押しても確認を出し直さな�
   assert.equal(log.asked, 0);
 });
 
-await test('許可したら登録し、配信がまだのあいだは届くと言い切らない', async () => {
-  const { els, log, turnOn } = setup({ permission: 'default', answer: 'granted', ready: 'delivery-pending' });
+await test('許可したら登録してオンのまま', async () => {
+  const { els, log, turnOn } = setup({ permission: 'default', answer: 'granted' });
   await turnOn();
   assert.equal(els.toggle.checked, true);
   assert.equal(log.registered, 1);
-  assert.match(els.status.textContent, /準備ができしだい/);
+  assert.match(els.status.textContent, /お知らせが届きます/);
+});
+
+await test('配信がまだのあいだは、届かないと先に書いてオンにさせない', async () => {
+  const { els, log, settings } = setup({ permission: 'default', ready: 'delivery-pending' });
+  await settings.refresh();
+  assert.equal(els.toggle.disabled, true);
+  assert.equal(log.asked, 0);
+  assert.match(els.status.textContent, /準備中.*まだ届きません/);
+});
+
+await test('配信がまだでも、すでにオンの端末はオフにできる（オフにした後は準備中に戻る）', async () => {
+  const { els, settings } = setup({ permission: 'granted', ready: 'delivery-pending', on: true });
+  await settings.refresh();
+  assert.deepEqual([els.toggle.checked, els.toggle.disabled], [true, false]);
+  assert.match(els.status.textContent, /まだ届きません/);
+  els.toggle.checked = false;
+  await els.toggle.fire('change');
+  assert.deepEqual([els.toggle.checked, els.toggle.disabled], [false, true]);
 });
 
 await test('app.js が読むファイルは sw.js の控えに全部入っている（抜けるとオフラインで開かない）', () => {
